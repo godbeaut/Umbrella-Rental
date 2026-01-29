@@ -1,0 +1,156 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+enum UserStatus {
+  ACTIVE
+  BLOCKED
+}
+
+enum StationType {
+  HOTEL
+  TUBE
+  MALL
+  OFFICE
+  TOURIST
+  OTHER
+}
+
+enum UmbrellaStatus {
+  AVAILABLE
+  BORROWED
+  LOST
+  DAMAGED
+  MAINTENANCE
+}
+
+enum RentalStatus {
+  OPEN
+  RETURNED
+  OVERDUE
+  LOST
+  DAMAGED
+}
+
+enum RedemptionStatus {
+  ISSUED
+  USED
+  EXPIRED
+}
+
+enum IssueType {
+  LOSS
+  DAMAGE
+  STATION_PROBLEM
+  APP_BUG
+  OTHER
+}
+
+enum IssueStatus {
+  OPEN
+  REVIEWING
+  CLOSED
+}
+
+model User {
+  id            String   @id @default(cuid())
+  name          String?
+  email         String?  @unique
+  phone         String?
+  authProvider  String
+  createdAt     DateTime @default(now())
+  pointsBalance Int      @default(0)
+  status        UserStatus @default(ACTIVE)
+  blockedReason String?
+
+  rentals       Rental[]
+  redemptions   Redemption[]
+  issueReports  IssueReport[]
+}
+
+model Station {
+  id            String   @id @default(cuid())
+  name          String
+  address       String
+  lat           Float
+  lng           Float
+  type          StationType
+  capacity      Int
+  availableCount Int
+  hours         String
+  notes         String?
+
+  umbrellas     Umbrella[]
+}
+
+model Umbrella {
+  id               String @id
+  status           UmbrellaStatus @default(AVAILABLE)
+  currentStation   Station? @relation(fields: [currentStationId], references: [id])
+  currentStationId String?
+  rentals          Rental[]
+  issueReports     IssueReport[]
+}
+
+model Rental {
+  id               String @id @default(cuid())
+  user             User   @relation(fields: [userId], references: [id])
+  userId           String
+  umbrella         Umbrella @relation(fields: [umbrellaId], references: [id])
+  umbrellaId       String
+  pickupStation    Station @relation("pickupStation", fields: [pickupStationId], references: [id])
+  pickupStationId  String
+  returnStation    Station? @relation("returnStation", fields: [returnStationId], references: [id])
+  returnStationId  String?
+  pickupAt         DateTime @default(now())
+  dueAt            DateTime
+  returnAt         DateTime?
+  status           RentalStatus @default(OPEN)
+  pointsEarned     Int @default(0)
+  penaltyApplied   Boolean @default(false)
+}
+
+model Reward {
+  id          String @id @default(cuid())
+  title       String
+  description String
+  partnerName String
+  pointsCost  Int
+  validFrom   DateTime
+  validTo     DateTime
+  terms       String
+  stock       Int?
+  redemptions Redemption[]
+}
+
+model Redemption {
+  id         String @id @default(cuid())
+  user       User   @relation(fields: [userId], references: [id])
+  userId     String
+  reward     Reward @relation(fields: [rewardId], references: [id])
+  rewardId   String
+  redeemedAt DateTime @default(now())
+  status     RedemptionStatus @default(ISSUED)
+}
+
+model IssueReport {
+  id         String @id @default(cuid())
+  user       User   @relation(fields: [userId], references: [id])
+  userId     String
+  rental     Rental? @relation(fields: [rentalId], references: [id])
+  rentalId   String?
+  umbrella   Umbrella? @relation(fields: [umbrellaId], references: [id])
+  umbrellaId String?
+  station    Station? @relation(fields: [stationId], references: [id])
+  stationId  String?
+  type       IssueType
+  description String
+  photoUrl   String?
+  createdAt  DateTime @default(now())
+  status     IssueStatus @default(OPEN)
+}
